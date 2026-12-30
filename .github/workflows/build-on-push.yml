@@ -14,6 +14,8 @@ permissions:
 env:
   DOTNET_VERSION: '10.0.x'
   CONFIGURATION: 'Release'
+  VERSION: '3.17.0-viggen.1'
+  FILE_VERSION: '3.17.0.0'
 
 jobs:
   build:
@@ -38,16 +40,25 @@ jobs:
 
       - name: Restore dependencies
         run: |
-          dotnet restore WCtrlDcsBiosBridge.csproj
+          dotnet restore WCtrlDcsBiosBridge.csproj -r win-x64
           dotnet restore Tests/WCtrlDcsBiosBridge.Tests.csproj -r win-x64
 
       - name: Build
         run: |
-          msbuild WCtrlDcsBiosBridge.csproj /p:Platform=x64 /p:Configuration=${{ env.CONFIGURATION }} /p:RestorePackages=false
-          msbuild Tests/WCtrlDcsBiosBridge.Tests.csproj /p:Platform=x64 /p:Configuration=${{ env.CONFIGURATION }} /p:RuntimeIdentifier=win-x64 /p:RestorePackages=false
+          msbuild WCtrlDcsBiosBridge.csproj /p:Platform=x64 /p:RuntimeIdentifier=win-x64 /p:Configuration=${{ env.CONFIGURATION }} /p:RestorePackages=false /p:Version=${{ env.VERSION }} /p:AssemblyVersion=${{ env.FILE_VERSION }} /p:FileVersion=${{ env.FILE_VERSION }} /p:InformationalVersion=v${{ env.VERSION }}
+          msbuild Tests/WCtrlDcsBiosBridge.Tests.csproj /p:Platform=x64 /p:Configuration=${{ env.CONFIGURATION }} /p:RuntimeIdentifier=win-x64 /p:RestorePackages=false /p:Version=${{ env.VERSION }} /p:AssemblyVersion=${{ env.FILE_VERSION }} /p:FileVersion=${{ env.FILE_VERSION }} /p:InformationalVersion=v${{ env.VERSION }}
 
       # Runs the headless logic tests (hot-plug diff, config validation, version compare).
       # Built with VS MSBuild above (dotnet SDK MSBuild lacks MrtCore PRI tasks), then
       # executed with --no-build to avoid re-invoking the dotnet SDK toolchain.
       - name: Test
         run: dotnet test Tests/WCtrlDcsBiosBridge.Tests.csproj --no-build --configuration ${{ env.CONFIGURATION }} -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+
+      # The app itself, ready to unpack and run.
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: WCtrlDcsBiosBridge-${{ env.VERSION }}
+          path: bin/x64/${{ env.CONFIGURATION }}/net10.0-windows10.0.19041.0/
+          if-no-files-found: error
+          retention-days: 30
